@@ -2,12 +2,11 @@
     "name": "svn-scm",
     "displayName": "SVN",
     "description": "Integrated Subversion source control",
-    "version": "2.17.0",
+    "version": "2.17.2",
     "publisher": "johnstoncode",
     "engines": {
         "vscode": "^1.53.0"
     },
-    "private": true,
     "enableProposedApi": false,
     "icon": "images/subversion.png",
     "homepage": "https://github.com/JohnstonCode/svn-scm/blob/master/README.md",
@@ -215,6 +214,26 @@
             {
                 "command": "svn.itemlog.openDiffBase",
                 "title": "Open diff with BASE",
+                "category": "SVN"
+            },
+            {
+                "command": "svn.itemlog.openDiffHead",
+                "title": "Open diff with HEAD",
+                "category": "SVN"
+            },
+            {
+                "command": "svn.itemlog.selectForCompare",
+                "title": "Select for Compare",
+                "category": "SVN"
+            },
+            {
+                "command": "svn.itemlog.compareWithSelected",
+                "title": "Compare with Selected",
+                "category": "SVN"
+            },
+            {
+                "command": "svn.itemlog.compareSelected",
+                "title": "Compare Selected Revisions",
                 "category": "SVN"
             },
             {
@@ -498,6 +517,22 @@
                     "when": "false"
                 },
                 {
+                    "command": "svn.itemlog.openDiffHead",
+                    "when": "false"
+                },
+                {
+                    "command": "svn.itemlog.selectForCompare",
+                    "when": "false"
+                },
+                {
+                    "command": "svn.itemlog.compareWithSelected",
+                    "when": "false"
+                },
+                {
+                    "command": "svn.itemlog.compareSelected",
+                    "when": "false"
+                },
+                {
                     "command": "svn.itemlog.openFileRemote",
                     "when": "false"
                 },
@@ -700,25 +735,45 @@
                 },
                 {
                     "command": "svn.itemlog.openFileRemote",
-                    "when": "view == itemlog && viewItem == diffable"
+                    "when": "view == itemlog && viewItem == diffable && !listMultiSelection"
                 },
                 {
                     "command": "svn.itemlog.openDiff",
-                    "when": "view == itemlog && viewItem == diffable",
-                    "group": "1_diff"
+                    "when": "view == itemlog && viewItem == diffable && !listMultiSelection",
+                    "group": "1_diff@1"
                 },
                 {
                     "command": "svn.itemlog.openDiffBase",
-                    "when": "view == itemlog && viewItem == diffable",
-                    "group": "1_diff"
+                    "when": "view == itemlog && viewItem == diffable && !listMultiSelection",
+                    "group": "1_diff@2"
+                },
+                {
+                    "command": "svn.itemlog.openDiffHead",
+                    "when": "view == itemlog && viewItem == diffable && !listMultiSelection",
+                    "group": "1_diff@3"
+                },
+                {
+                    "command": "svn.itemlog.selectForCompare",
+                    "when": "view == itemlog && viewItem == diffable && !listMultiSelection",
+                    "group": "1_diff@4"
+                },
+                {
+                    "command": "svn.itemlog.compareWithSelected",
+                    "when": "view == itemlog && viewItem == diffable && svnItemLogSelectedForCompare && !listMultiSelection",
+                    "group": "1_diff@5"
+                },
+                {
+                    "command": "svn.itemlog.compareSelected",
+                    "when": "view == itemlog && viewItem == diffable && listDoubleSelection",
+                    "group": "1_diff@1"
                 },
                 {
                     "command": "svn.itemlog.copymsg",
-                    "when": "view == itemlog && viewItem == diffable"
+                    "when": "view == itemlog && viewItem == diffable && !listMultiSelection"
                 },
                 {
                     "command": "svn.itemlog.copyrevision",
-                    "when": "view == itemlog && viewItem == diffable"
+                    "when": "view == itemlog && viewItem == diffable && !listMultiSelection"
                 },
                 {
                     "command": "svn.repolog.openDiff",

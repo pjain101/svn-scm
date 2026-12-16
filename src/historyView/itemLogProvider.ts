@@ -9,12 +9,13 @@ import {
   TreeDataProvider,
   TreeItem,
   TreeItemCollapsibleState,
+  TreeView,
   Uri,
   window
 } from "vscode";
 import { ISvnLogEntry } from "../common/types";
 import { SourceControlManager } from "../source_control_manager";
-import { dispose, unwrap } from "../util";
+import { dispose, setVscodeContext, unwrap } from "../util";
 import {
   copyCommitToClipboard,
   fetchMore,
@@ -41,12 +42,18 @@ export class ItemLogProvider
     ._onDidChangeTreeData.event;
 
   private currentItem?: ICachedLog;
+  private selectedForCompare?: ILogTreeItem;
+  private treeView: TreeView<ILogTreeItem>;
   private _dispose: Disposable[] = [];
 
   constructor(private sourceControlManager: SourceControlManager) {
+    this.treeView = window.createTreeView("itemlog", {
+      treeDataProvider: this,
+      canSelectMany: true
+    });
     this._dispose.push(
+      this.treeView,
       window.onDidChangeActiveTextEditor(this.editorChanged, this),
-      window.registerTreeDataProvider("itemlog", this),
       commands.registerCommand(
         "svn.itemlog.copymsg",
         async (item: ILogTreeItem) => copyCommitToClipboard("msg", item)
@@ -64,6 +71,26 @@ export class ItemLogProvider
       commands.registerCommand(
         "svn.itemlog.openDiffBase",
         this.openDiffBaseCmd,
+        this
+      ),
+      commands.registerCommand(
+        "svn.itemlog.openDiffHead",
+        this.openDiffHeadCmd,
+        this
+      ),
+      commands.registerCommand(
+        "svn.itemlog.selectForCompare",
+        this.selectForCompareCmd,
+        this
+      ),
+      commands.registerCommand(
+        "svn.itemlog.compareWithSelected",
+        this.compareWithSelectedCmd,
+        this
+      ),
+      commands.registerCommand(
+        "svn.itemlog.compareSelected",
+        this.compareSelectedCmd,
         this
       ),
       commands.registerCommand("svn.itemlog.refresh", this.refresh, this)
@@ -87,6 +114,12 @@ export class ItemLogProvider
     return openDiff(item.repo, item.svnTarget, commit.revision, "BASE");
   }
 
+  public async openDiffHeadCmd(element: ILogTreeItem) {
+    const commit = element.data as ISvnLogEntry;
+    const item = unwrap(this.currentItem);
+    return openDiff(item.repo, item.svnTarget, commit.revision, "HEAD");
+  }
+
   public async openDiffCmd(element: ILogTreeItem) {
     const commit = element.data as ISvnLogEntry;
     const item = unwrap(this.currentItem);
@@ -97,6 +130,66 @@ export class ItemLogProvider
     }
     const prevRev = item.entries[pos + 1].revision;
     return openDiff(item.repo, item.svnTarget, prevRev, commit.revision);
+  }
+
+  public async selectForCompareCmd(element: ILogTreeItem) {
+    if (element.kind !== LogTreeItemKind.Commit) {
+      return;
+    }
+    this.selectedForCompare = element;
+    setVscodeContext("svnItemLogSelectedForCompare", true);
+  }
+
+  public async compareWithSelectedCmd(element: ILogTreeItem) {
+    if (!this.selectedForCompare) {
+      window.showWarningMessage("Select a revision for compare first");
+      return;
+    }
+    if (
+      element.kind !== LogTreeItemKind.Commit ||
+      this.selectedForCompare.kind !== LogTreeItemKind.Commit
+    ) {
+      return;
+    }
+    return this.openDiffBetweenCommits(
+      this.selectedForCompare.data as ISvnLogEntry,
+      element.data as ISvnLogEntry
+    );
+  }
+
+  public async compareSelectedCmd(
+    _element?: ILogTreeItem,
+    selection?: ILogTreeItem[]
+  ) {
+    const selected = (selection || this.treeView.selection || []).filter(
+      item => item.kind === LogTreeItemKind.Commit
+    );
+    if (selected.length !== 2) {
+      window.showWarningMessage("Select exactly two revisions to compare");
+      return;
+    }
+    return this.openDiffBetweenCommits(
+      selected[0].data as ISvnLogEntry,
+      selected[1].data as ISvnLogEntry
+    );
+  }
+
+  private async openDiffBetweenCommits(a: ISvnLogEntry, b: ISvnLogEntry) {
+    if (a.revision === b.revision) {
+      window.showWarningMessage("Select two different revisions to compare");
+      return;
+    }
+    const item = unwrap(this.currentItem);
+    const revA = parseInt(a.revision, 10);
+    const revB = parseInt(b.revision, 10);
+    const [older, newer] =
+      !isNaN(revA) && !isNaN(revB) && revA > revB ? [b, a] : [a, b];
+    return openDiff(
+      item.repo,
+      item.svnTarget,
+      older.revision,
+      newer.revision
+    );
   }
 
   public async editorChanged(te?: TextEditor) {
@@ -125,11 +218,18 @@ export class ItemLogProvider
         if (repo !== null) {
           try {
             const info = await repo.getInfo(uri.fsPath);
+            const nextTarget = Uri.parse(info.url);
+            if (
+              !this.currentItem ||
+              this.currentItem.svnTarget.toString() !== nextTarget.toString()
+            ) {
+              this.clearSelectedForCompare();
+            }
             this.currentItem = {
               isComplete: false,
               entries: [],
               repo,
-              svnTarget: Uri.parse(info.url),
+              svnTarget: nextTarget,
               persisted: {
                 commitFrom: "HEAD",
                 baseRevision: parseInt(info.revision, 10)
@@ -143,6 +243,11 @@ export class ItemLogProvider
       }
       this._onDidChangeTreeData.fire(element);
     }
+  }
+
+  private clearSelectedForCompare() {
+    this.selectedForCompare = undefined;
+    setVscodeContext("svnItemLogSelectedForCompare", false);
   }
 
   public async getTreeItem(element: ILogTreeItem): Promise<TreeItem> {

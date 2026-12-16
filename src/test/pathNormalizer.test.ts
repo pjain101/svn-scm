@@ -111,4 +111,29 @@ suite("SVN URLs parsing", () => {
       assert.equal(p4.localFullPath!.fsPath, "x:\\work\\rootd\\file.c");
     });
   }
+
+  const riHttps = {
+    repository: {
+      root: "https://svn.example.com/svn/repo"
+    },
+    url: "https://svn.example.com/svn/repo/trunk",
+    wcInfo: {
+      wcrootAbspath: "/home/user/work/repo"
+    }
+  };
+  const nmHttps = new PathNormalizer(riHttps as ISvnInfo);
+
+  test("https url", function () {
+    const p = nmHttps.parse(
+      "https://svn.example.com/svn/repo/trunk/src/file.c"
+    );
+    assert.equal(
+      p.remoteFullPath.toString(),
+      "https://svn.example.com/svn/repo/trunk/src/file.c"
+    );
+    assert.equal(
+      p.localFullPath!.path,
+      "/home/user/work/repo/src/file.c"
+    );
+  });
 });
